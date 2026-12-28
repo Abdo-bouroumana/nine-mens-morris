@@ -125,6 +125,27 @@ static void test_beats_random(void)
     CHECK(wins == 100);
 }
 
+/* Every level only plays moves from the list of legal moves. */
+static void test_levels_are_legal(void)
+{
+    srand(1);
+    for (int level = EASY; level <= HARD; level++) {
+        int illegal = 0;
+        Game g;
+        game_init(&g);
+        for (int ply = 0; !game_result(&g) && ply < 60; ply++) {
+            Move m[MAX_MOVES], chosen = ai_choose(&g, level);
+            int n = game_moves(&g, m), found = 0;
+            for (int i = 0; i < n; i++)
+                found += m[i].from == chosen.from && m[i].to == chosen.to &&
+                         m[i].capture == chosen.capture;
+            illegal += found != 1;
+            g = game_play(g, chosen);
+        }
+        CHECK(illegal == 0);
+    }
+}
+
 int main(void)
 {
     test_evaluate();
@@ -133,5 +154,6 @@ int main(void)
     test_wins();
     test_same_as_plain_minimax();
     test_beats_random();
+    test_levels_are_legal();
     return report("AI");
 }

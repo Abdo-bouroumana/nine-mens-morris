@@ -19,4 +19,8 @@ int ai_search(const Game *g, int depth, int alpha, int beta);
  * the game must not be over. Equal moves are chosen between at random. */
 Move ai_best_move(const Game *g, int depth);
 
+/* The difficulty levels. The computer picks its move with ai_choose(). */
+enum { EASY = 1, MEDIUM, HARD };
+Move ai_choose(const Game *g, int level);
+
 #endif

@@ -109,3 +109,17 @@ Move ai_best_move(const Game *g, int depth)
     }
     return best;
 }
+
+/* A harder level simply looks further ahead. */
+Move ai_choose(const Game *g, int level)
+{
+    if (level == EASY) {
+        if (rand() % 3 == 0) {     /* one move in three is a careless one */
+            Move moves[MAX_MOVES];
+            int n = game_moves(g, moves);
+            return moves[rand() % n];
+        }
+        return ai_best_move(g, 1);
+    }
+    return ai_best_move(g, level == MEDIUM ? 3 : 5);
+}
