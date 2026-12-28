@@ -19,6 +19,9 @@ static SDL_Texture *plate_pictures[3][2];       /* [player][is it their turn] */
 static SDL_Texture *computer_plate[2];
 static SDL_Texture *menu_lit, *rules_lit;
 static SDL_Texture *gold_ring, *gold_dot, *red_ring;
+static SDL_Texture *rules_picture;
+static SDL_Texture *sign_pictures[4];           /* [P1], [P2] or [DRAW] */
+static SDL_Texture *computer_sign;
 
 static int quitting = 0;            /* the window was closed */
 static int at_board = 0;            /* the camera is over the board, not the menu */
@@ -81,6 +84,12 @@ static void open_window(void)
     computer_plate[1] = load_picture(renderer, "computer_on.png");
     menu_lit = load_picture(renderer, "menu_on.png");
     rules_lit = load_picture(renderer, "rules_on.png");
+
+    rules_picture = load_picture(renderer, "rules.jpg");
+    sign_pictures[P1] = load_picture(renderer, "sign_player1.png");
+    sign_pictures[P2] = load_picture(renderer, "sign_player2.png");
+    sign_pictures[DRAW] = load_picture(renderer, "sign_draw.png");
+    computer_sign = load_picture(renderer, "sign_computer.png");
 
     gold_ring = make_glow(renderer, 0.62f, 255, 190, 80);
     gold_dot = make_glow(renderer, 0, 255, 200, 90);
@@ -170,6 +179,15 @@ static int pause_for(Uint32 ms)
     return 0;
 }
 
+/* Shows the rules until the player clicks or presses a key. */
+static void show_rules(void)
+{
+    while (!quitting && read_input() == NOTHING) {
+        draw_full(rules_picture);
+        show_screen();
+    }
+}
+
 /* The camera goes from the menu to the board, or back. It was drawn in advance,
  * so this shows one picture after the other. A click skips it. */
 static void travel(int to_board)
@@ -254,6 +272,9 @@ int ui_menu(int *level)
                 travel(1);
                 return 1;
             }
+            break;
+        case 1:
+            show_rules();
             break;
         case 2:
             return 0;
@@ -425,6 +446,8 @@ static int choose_capture(const Game *g, const Move moves[], int n, int from, in
                 return point;
             if (mouse_in(MENU_BUTTON))
                 return -1;
+            if (mouse_in(RULES_BUTTON))
+                show_rules();
         }
         draw_board(g, marks);
         show_screen();
@@ -453,6 +476,10 @@ int ui_get_move(const Game *g, Move *move)
         if (input == CLICK) {
             if (mouse_in(MENU_BUTTON))
                 return 0;
+            if (mouse_in(RULES_BUTTON)) {
+                show_rules();
+                continue;               /* keeps the chosen piece */
+            }
             if (found) {
                 Game after = *g;
                 *move = *found;
@@ -496,7 +523,23 @@ void ui_show_move(Move move)
         take_piece(&shown, move.capture);
 }
 
+/* Shows who won on a sign over the board, until the player clicks. */
 void ui_game_over(const Game *g)
 {
-    (void)g;
+    int result = game_result(g);
+    SDL_Texture *sign = result == P2 && computer_level ? computer_sign : sign_pictures[result];
+    Uint32 start = SDL_GetTicks();
+    Game end = *g;
+
+    end.turn = result == DRAW ? 0 : result;     /* the winner's name glows */
+    while (!quitting) {
+        Uint32 passed = SDL_GetTicks() - start;
+        if (read_input() != NOTHING && passed > SIGN_MS)
+            return;
+
+        draw_board(&end, NULL);
+        SDL_SetTextureAlphaMod(sign, (Uint8)(SDL_min(passed, SIGN_MS) * 255 / SIGN_MS));
+        draw_in(sign, SIGN_AREA);
+        show_screen();
+    }
 }
