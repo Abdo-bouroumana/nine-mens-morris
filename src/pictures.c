@@ -68,7 +68,7 @@ SDL_Texture *make_glow(SDL_Renderer *renderer, float radius, Uint8 r, Uint8 g, U
             /* a bright line, with a soft light around it */
             float light = expf(-away * away * 420) + 0.45f * expf(-away * away * 40);
             if (radius == 0)
-                light = expf(-distance * distance * 26) * 1.6f;
+                light = expf(-distance * distance * 20) * 1.8f;
             light *= SDL_clamp((1 - distance) * 8, 0, 1);
 
             Uint8 *p = pixels + (y * GLOW_SIZE + x) * 4;
@@ -79,8 +79,10 @@ SDL_Texture *make_glow(SDL_Renderer *renderer, float radius, Uint8 r, Uint8 g, U
         }
     }
 
+    /* A ring adds light to the wood around a piece. A dot covers what is under
+     * it, because added light would hardly show on the black holes. */
     SDL_Texture *t = make_texture(renderer, pixels, GLOW_SIZE, GLOW_SIZE);
-    if (t)
+    if (t && radius > 0)
         SDL_SetTextureBlendMode(t, SDL_BLENDMODE_ADD);
     return t;
 }

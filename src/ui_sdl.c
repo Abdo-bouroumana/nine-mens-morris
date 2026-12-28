@@ -92,7 +92,7 @@ static void open_window(void)
     computer_sign = load_picture(renderer, "sign_computer.png");
 
     gold_ring = make_glow(renderer, 0.62f, 255, 190, 80);
-    gold_dot = make_glow(renderer, 0, 255, 200, 90);
+    gold_dot = make_glow(renderer, 0, 255, 214, 110);
     red_ring = make_glow(renderer, 0.62f, 255, 60, 30);
 }
 
@@ -304,7 +304,7 @@ enum { NO_MARK, CAN_MOVE, CHOSEN, TARGET, CAN_TAKE };
 
 static void draw_mark(int mark, Spot s)
 {
-    int pulse = 195 + (int)(60 * sinf(SDL_GetTicks() / 170.0f));
+    int pulse = 220 + (int)(35 * sinf(SDL_GetTicks() / 170.0f));
 
     switch (mark) {
     case CAN_MOVE: draw_at(gold_ring, s, RING_ZOOM, 110);  break;

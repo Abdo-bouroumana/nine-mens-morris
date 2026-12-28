@@ -38,7 +38,7 @@ static const Area SIGN_AREA       = { 230, 226, 500, 178 };   /* who won */
 
 #define PIECE_REACH 28    /* how close to a point a click must be */
 #define RING_ZOOM 1.55f   /* size of the glowing marks compared to a piece */
-#define DOT_ZOOM  0.75f
+#define DOT_ZOOM  1.5f
 
 /* The middle of a piece, and the size to draw it: things at the bottom of the
  * screen are closer, so they look bigger. */
