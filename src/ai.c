@@ -39,8 +39,8 @@ int ai_evaluate(const Game *g)
     return side_score(g, me) - side_score(g, enemy);
 }
 
-/* Captures are often the best moves. Trying them first lets alpha-beta skip
- * more of the others. */
+/* Alpha-beta skips more when good moves come first. This is the quick way:
+ * captures before the rest. */
 static void captures_first(Move moves[], int n)
 {
     int next = 0;
@@ -50,6 +50,26 @@ static void captures_first(Move moves[], int n)
             moves[i] = moves[next];
             moves[next++] = m;
         }
+}
+
+/* The careful way: sorts the moves by the score of the position they lead to.
+ * It costs more, so it is only worth it when there is more to skip below. */
+static void best_first(const Game *g, Move moves[], int n)
+{
+    int score[MAX_MOVES];
+
+    for (int i = 0; i < n; i++) {
+        Game next = game_play(*g, moves[i]);
+        int s = -ai_evaluate(&next);
+        Move m = moves[i];
+        int j = i;
+        for (; j > 0 && score[j - 1] < s; j--) {
+            score[j] = score[j - 1];
+            moves[j] = moves[j - 1];
+        }
+        score[j] = s;
+        moves[j] = m;
+    }
 }
 
 /* One function serves both players: a score that is good for one is just as bad
@@ -67,7 +87,10 @@ int ai_search(const Game *g, int depth, int alpha, int beta)
 
     Move moves[MAX_MOVES];
     int n = game_moves(g, moves);
-    captures_first(moves, n);
+    if (depth > 1)
+        best_first(g, moves, n);
+    else
+        captures_first(moves, n);
 
     for (int i = 0; i < n; i++) {
         Game next = game_play(*g, moves[i]);
@@ -95,7 +118,7 @@ Move ai_best_move(const Game *g, int depth)
     Move moves[MAX_MOVES];
     int n = game_moves(g, moves);
     shuffle(moves, n);             /* so that two games are not the same */
-    captures_first(moves, n);
+    best_first(g, moves, n);
 
     Move best = moves[0];
     int best_score = -AI_INFINITY;
