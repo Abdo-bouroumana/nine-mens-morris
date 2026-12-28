@@ -2,3 +2,6 @@
 *.o
 .vscode/
 *.dll
+art/txt/
+art/out/
+__pycache__/
