@@ -11,9 +11,11 @@ static SDL_Renderer *renderer;
 
 /* The pictures, loaded once by open_window(). */
 static SDL_Texture *menu_pictures[3], *mode_pictures[3], *level_pictures[4];
+static SDL_Texture *travel_pictures[TRAVEL_FRAMES];
 static SDL_Texture *board_picture;
 
 static int quitting = 0;            /* the window was closed */
+static int at_board = 0;            /* the camera is over the board, not the menu */
 static int mouse_x, mouse_y;
 
 static void stop_with_sdl_error(void)
@@ -59,6 +61,7 @@ static void open_window(void)
     load_series(menu_pictures, 3, "menu_%d.jpg");
     load_series(mode_pictures, 3, "mode_%d.jpg");
     load_series(level_pictures, 4, "level_%d.jpg");
+    load_series(travel_pictures, TRAVEL_FRAMES, "travel_%02d.jpg");
     board_picture = load_picture(renderer, "board.jpg");
 }
 
@@ -115,6 +118,32 @@ static void show_screen(void)
 {
     SDL_RenderPresent(renderer);
     SDL_Delay(5);
+}
+
+/* Waits without freezing the window. Returns 1 early if the player clicks or
+ * presses a key. */
+static int pause_for(Uint32 ms)
+{
+    Uint32 end = SDL_GetTicks() + ms;
+    while (!quitting && !SDL_TICKS_PASSED(SDL_GetTicks(), end)) {
+        if (read_input() != NOTHING)
+            return 1;
+        SDL_Delay(1);
+    }
+    return 0;
+}
+
+/* The camera goes from the menu to the board, or back. It was drawn in advance,
+ * so this shows one picture after the other. A click skips it. */
+static void travel(int to_board)
+{
+    for (int i = 0; i < TRAVEL_FRAMES && !quitting; i++) {
+        draw_full(travel_pictures[to_board ? i : TRAVEL_FRAMES - 1 - i]);
+        SDL_RenderPresent(renderer);
+        if (pause_for(TRAVEL_FRAME_MS))
+            break;
+    }
+    at_board = to_board;
 }
 
 /* ---- the menu ---- */
@@ -177,12 +206,16 @@ int ui_menu(int *level)
 {
     if (!window)
         open_window();
+    if (at_board)
+        travel(0);
 
     while (!quitting) {
         switch (choose_plaque(menu_pictures, THREE_PLAQUES, 3)) {
         case 0:
-            if (choose_opponent(level))
+            if (choose_opponent(level)) {
+                travel(1);
                 return 1;
+            }
             break;
         case 2:
             return 0;

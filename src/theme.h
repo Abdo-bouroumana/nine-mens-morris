@@ -8,8 +8,9 @@
 #define SCREEN_W 960
 #define SCREEN_H 640
 
-/* Times in milliseconds. */
-#define TRAVEL_FRAME_MS  50    /* one picture of the journey to the board */
+/* Times are in milliseconds. */
+#define TRAVEL_FRAMES    34    /* pictures of the journey to the board */
+#define TRAVEL_FRAME_MS  50    /* how long each one is shown */
 #define MOVE_MS         420    /* a piece going from one place to another */
 #define THINK_MS        350    /* pause before the computer moves */
 
