@@ -10,7 +10,7 @@ morris.exe: $(SRC) $(wildcard src/*.h)
 test: test_game.exe
 	./test_game.exe
 
-test_game.exe: tests/test_game.c src/game.c src/game.h
+test_game.exe: tests/test_game.c tests/check.h src/game.c src/game.h
 	$(CC) $(CFLAGS) tests/test_game.c src/game.c -o $@
 
 .PHONY: test
