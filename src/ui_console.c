@@ -217,3 +217,19 @@ int ui_get_move(const Game *g, Move *move)
         return 1;
     }
 }
+
+void ui_game_over(const Game *g)
+{
+    int result = game_result(g);
+
+    clear_screen();
+    printf("\n");
+    print_board(g);
+
+    if (result == DRAW)
+        printf("\n     Draw: %d moves in a row without a capture.\n", QUIET_LIMIT);
+    else if (on_board(g, g->turn) < 3)
+        printf("\n     %s wins: only two enemy pieces are left.\n", PLAYER_NAME[result]);
+    else
+        printf("\n     %s wins: the enemy pieces are blocked.\n", PLAYER_NAME[result]);
+}

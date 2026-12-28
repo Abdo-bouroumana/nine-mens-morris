@@ -1,16 +1,24 @@
 #include "game.h"
 #include "ui.h"
 
-int main(void)
+/* Plays one game, until it ends or a player quits. */
+static void play(void)
 {
     Game g;
     Move m;
 
     game_init(&g);
-    ui_draw(&g);
-    if (ui_get_move(&g, &m)) {
-        g = game_play(g, m);
+    while (!game_result(&g)) {
         ui_draw(&g);
+        if (!ui_get_move(&g, &m))
+            return;
+        g = game_play(g, m);
     }
+    ui_game_over(&g);
+}
+
+int main(void)
+{
+    play();
     return 0;
 }

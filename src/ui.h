@@ -11,4 +11,7 @@ void ui_draw(const Game *g);
 /* Asks the player for a legal move. Returns 0 if they want to quit. */
 int  ui_get_move(const Game *g, Move *move);
 
+/* Shows the final position and who won. */
+void ui_game_over(const Game *g);
+
 #endif
