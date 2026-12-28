@@ -1,5 +1,6 @@
 /* The console interface: shows the game as text. */
 #include <stdio.h>
+#include <string.h>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -7,6 +8,8 @@
 #include "ascii_art.h"
 
 #define RESET   "\033[0m"
+#define RED     "\033[31m"
+#define GREEN   "\033[32m"
 #define YELLOW  "\033[33m"
 #define BLUE    "\033[34m"
 #define MAGENTA "\033[35m"
@@ -74,4 +77,143 @@ void ui_draw(const Game *g)
     else if (on_board(g, g->turn) == 3)
         printf(", three pieces left: they can fly to any empty point");
     printf("\n");
+}
+
+/* Reads one line. Returns 0 when there is nothing left to read. */
+static int read_line(char *line, int size)
+{
+    fflush(stdout);
+    if (!fgets(line, size, stdin))
+        return 0;
+
+    if (!strchr(line, '\n')) {          /* too long: drop the rest */
+        int c;
+        while ((c = getchar()) != '\n' && c != EOF)
+            ;
+        line[0] = '\0';
+    }
+    return 1;
+}
+
+/* Turns "1 4" or "14" into a point number, or -1 if it is not a point. */
+static int parse_point(const char *line)
+{
+    int row, column;
+    char extra;
+
+    if (sscanf(line, "%1d %1d %c", &row, &column, &extra) != 2)
+        return -1;
+    for (int p = 0; p < POINTS; p++)
+        if (POSITIONS[p][0] == row && POSITIONS[p][1] == column)
+            return p;
+    return -1;
+}
+
+/* Asks until the answer is a point of the board. Returns -1 to quit. */
+static int ask_point(const char *question)
+{
+    char line[32], command;
+
+    for (;;) {
+        printf("     %s (row column, or q to quit) > ", question);
+        if (!read_line(line, sizeof line))
+            return -1;
+        if (sscanf(line, " %c", &command) == 1 && (command == 'q' || command == 'Q'))
+            return -1;
+
+        int point = parse_point(line);
+        if (point >= 0)
+            return point;
+        printf(RED "     That is not a point. Type a row and a column, for example 1 4." RESET "\n");
+    }
+}
+
+/* Shows the board again with the reason why the last answer was refused. */
+static void refuse(const Game *g, const char *reason)
+{
+    ui_draw(g);
+    printf(RED "     %s" RESET "\n", reason);
+}
+
+/* Finds a legal move starting with from, and also to when to is not -1. */
+static const Move *find_move(const Move *moves, int n, int from, int to)
+{
+    for (int i = 0; i < n; i++)
+        if (moves[i].from == from && (to < 0 || moves[i].to == to))
+            return &moves[i];
+    return NULL;
+}
+
+/* The mill is closed: asks which piece to take. Returns -1 to quit. */
+static int ask_capture(const Game *g, const Move *moves, int n, int from, int to)
+{
+    /* Show the piece at its new place while the player chooses. */
+    Game shown = *g;
+    if (from >= 0)
+        shown.cell[from] = EMPTY;
+    shown.cell[to] = g->turn;
+    ui_draw(&shown);
+
+    for (;;) {
+        printf(GREEN "     You closed a mill!" RESET "\n");
+        int point = ask_point("Piece to capture");
+        if (point < 0)
+            return -1;
+
+        for (int i = 0; i < n; i++)
+            if (moves[i].from == from && moves[i].to == to && moves[i].capture == point)
+                return point;
+
+        if (shown.cell[point] == EMPTY || shown.cell[point] == g->turn)
+            refuse(&shown, "There is no enemy piece there.");
+        else
+            refuse(&shown, "That piece is in a mill. Take one that is not.");
+    }
+}
+
+/* The rules live in game_moves(). This only offers the moves it returns. */
+int ui_get_move(const Game *g, Move *move)
+{
+    Move moves[MAX_MOVES];
+    int n = game_moves(g, moves);
+    int placing = g->in_hand[g->turn] > 0;
+
+    for (;;) {
+        int from = -1;
+
+        if (!placing) {
+            from = ask_point("Piece to move");
+            if (from < 0)
+                return 0;
+            if (g->cell[from] != g->turn) {
+                refuse(g, "That is not one of your pieces.");
+                continue;
+            }
+            if (!find_move(moves, n, from, -1)) {
+                refuse(g, "That piece is blocked. Choose another one.");
+                continue;
+            }
+        }
+
+        int to = ask_point(placing ? "Place a piece" : "Move it to");
+        if (to < 0)
+            return 0;
+
+        const Move *found = find_move(moves, n, from, to);
+        if (!found) {
+            if (g->cell[to] != EMPTY)
+                refuse(g, "That point is occupied.");
+            else
+                refuse(g, "A piece can only slide to a point next to it.");
+            continue;
+        }
+
+        *move = *found;
+        if (move->capture >= 0) {
+            move->capture = ask_capture(g, moves, n, from, to);
+            if (move->capture < 0)
+                return 0;
+        }
+        return 1;
+    }
 }

@@ -8,4 +8,7 @@
 /* Shows the board and whose turn it is. */
 void ui_draw(const Game *g);
 
+/* Asks the player for a legal move. Returns 0 if they want to quit. */
+int  ui_get_move(const Game *g, Move *move);
+
 #endif
