@@ -15,11 +15,15 @@
 #define BLUE    "\033[34m"
 #define MAGENTA "\033[35m"
 #define CYAN    "\033[36m"
+#define REVERSE "\033[7m"
 #define X_COLOR "\033[1;93m"
 #define O_COLOR "\033[1;92m"
 
 /* What was chosen in the menu: 0 for two players, or the computer's level. */
 static int computer_level = 0;
+
+/* The computer's last move. to is -1 when there is none. */
+static Move last_move = { -1, -1, -1 };
 
 static const char *player_name(int player)
 {
@@ -46,6 +50,7 @@ static void clear_screen(void)
     printf("\033[2J\033[H");
 }
 
+/* The point the computer has just played is highlighted. */
 static void print_board(const Game *g)
 {
     int point = 0;
@@ -60,12 +65,47 @@ static void print_board(const Game *g)
             putchar(*c);
             continue;
         }
+        if (point == last_move.to && g->cell[point] == P2)
+            printf(REVERSE);
         switch (g->cell[point++]) {
         case P1: printf(X_COLOR "X" RESET); break;
         case P2: printf(O_COLOR "O" RESET); break;
         default: putchar('.');
         }
     }
+}
+
+static void print_point(int point)
+{
+    printf("%d %d", POSITIONS[point][0], POSITIONS[point][1]);
+}
+
+/* For example: Computer (O) moved 1 4 to 2 4 and took 3 3. */
+static void print_last_move(const Game *g)
+{
+    if (last_move.to < 0 || g->turn == P2)
+        return;
+
+    printf("\n     %s ", player_name(P2));
+    if (last_move.from < 0) {
+        printf("placed a piece on ");
+    } else {
+        printf("moved ");
+        print_point(last_move.from);
+        printf(" to ");
+    }
+    print_point(last_move.to);
+    if (last_move.capture >= 0) {
+        printf(RED " and took ");
+        print_point(last_move.capture);
+        printf(RESET);
+    }
+    printf(".");
+}
+
+void ui_show_move(Move move)
+{
+    last_move = move;
 }
 
 void ui_draw(const Game *g)
@@ -78,6 +118,7 @@ void ui_draw(const Game *g)
         printf(MAGENTA "           --------------------- S H I F T I N G     P H A S E ---------------------" RESET "\n");
 
     print_board(g);
+    print_last_move(g);
 
     printf("\n     %s to play", player_name(g->turn));
     if (g->in_hand[g->turn] > 0)
@@ -168,6 +209,7 @@ int ui_menu(int *level)
         case 1:
             if (ask_opponent(level)) {
                 computer_level = *level;
+                last_move.to = -1;
                 return 1;
             }
             break;
@@ -312,6 +354,7 @@ void ui_game_over(const Game *g)
     clear_screen();
     printf("\n");
     print_board(g);
+    print_last_move(g);
 
     if (result == DRAW) {
         printf("\n     Draw: %d moves in a row without a capture.\n", QUIET_LIMIT);

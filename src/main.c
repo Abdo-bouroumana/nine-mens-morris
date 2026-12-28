@@ -17,10 +17,12 @@ static void play(int level)
 
     while (!game_result(&g)) {
         ui_draw(&g);
-        if (level && g.turn == P2)
+        if (level && g.turn == P2) {
             m = ai_choose(&g, level);
-        else if (!ui_get_move(&g, &m))
+            ui_show_move(m);
+        } else if (!ui_get_move(&g, &m)) {
             return;
+        }
         g = game_play(g, m);
     }
     ui_game_over(&g);
