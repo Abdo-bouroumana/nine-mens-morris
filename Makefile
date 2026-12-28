@@ -1,5 +1,5 @@
 CC     = gcc
-CFLAGS = -std=c11 -Wall -Wextra -Werror=implicit-function-declaration -g
+CFLAGS = -std=c11 -Wall -Wextra -Werror=implicit-function-declaration -g -O2
 
 SRC = src/main.c
 
