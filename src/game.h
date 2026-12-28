@@ -34,6 +34,7 @@ typedef struct {
 
 extern const int NEIGHBORS[POINTS][4];   /* unused slots are -1 */
 extern const int MILLS[16][3];
+extern const int POSITIONS[POINTS][2];   /* row and column of each point, 1 to 7 */
 
 void game_init(Game *g);
 

@@ -68,6 +68,19 @@ static void test_tables(void)
                 mills += MILLS[i][k] == p;
         CHECK(mills == 2);
     }
+
+    /* Neighbours and mills are on straight lines: same row or same column. */
+    for (int a = 0; a < POINTS; a++)
+        for (int i = 0; i < 4 && NEIGHBORS[a][i] >= 0; i++) {
+            const int *p = POSITIONS[a], *q = POSITIONS[NEIGHBORS[a][i]];
+            CHECK((p[0] == q[0]) != (p[1] == q[1]));
+        }
+    for (int i = 0; i < 16; i++) {
+        const int *a = POSITIONS[MILLS[i][0]];
+        const int *b = POSITIONS[MILLS[i][1]];
+        const int *c = POSITIONS[MILLS[i][2]];
+        CHECK((a[0] == b[0] && b[0] == c[0]) || (a[1] == b[1] && b[1] == c[1]));
+    }
 }
 
 static void test_placing(void)
