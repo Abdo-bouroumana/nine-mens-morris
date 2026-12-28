@@ -18,3 +18,15 @@ test_ai.exe: tests/test_ai.c tests/check.h src/ai.c src/ai.h src/game.c src/game
 	$(CC) $(CFLAGS) tests/test_ai.c src/ai.c src/game.c -o $@
 
 .PHONY: test
+
+# SDL: open the first window with mingw32-make window
+SDL       = C:/SDL/x86_64-w64-mingw32
+SDL_FLAGS = -I$(SDL)/include/SDL2 -L$(SDL)/lib -lmingw32 -lSDL2main -lSDL2
+
+window: sdl_window.exe
+	./sdl_window.exe
+
+sdl_window.exe: tests/sdl_window.c
+	$(CC) $(CFLAGS) tests/sdl_window.c $(SDL_FLAGS) -o $@
+
+.PHONY: window
