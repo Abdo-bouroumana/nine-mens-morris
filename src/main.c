@@ -1,7 +1,10 @@
-#include <stdio.h>
+#include "game.h"
+#include "ui.h"
 
 int main(void)
 {
-    printf("Nine Men's Morris\n");
+    Game g;
+    game_init(&g);
+    ui_draw(&g);
     return 0;
 }
