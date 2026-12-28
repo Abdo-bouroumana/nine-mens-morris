@@ -49,6 +49,7 @@ static void open_window(void)
     SDL_SetMainReady();             /* main.c has an ordinary main() */
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
+    SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");    /* the first click counts */
     if (SDL_Init(SDL_INIT_VIDEO) != 0)
         stop_with_sdl_error();
     atexit(SDL_Quit);
@@ -139,8 +140,12 @@ static int mouse_in(Area a)
 
 /* ---- drawing ---- */
 
+/* Every screen starts with a full picture. If the window has another shape,
+ * what is left around it is black. */
 static void draw_full(SDL_Texture *picture)
 {
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
     SDL_RenderCopy(renderer, picture, NULL, NULL);
 }
 
