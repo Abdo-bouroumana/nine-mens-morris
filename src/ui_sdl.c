@@ -1,4 +1,5 @@
 /* The window interface: shows the game with pictures and plays with the mouse. */
+#include <math.h>
 #include <stdlib.h>
 #include <SDL.h>
 #include "ai.h"
@@ -13,10 +14,16 @@ static SDL_Renderer *renderer;
 static SDL_Texture *menu_pictures[3], *mode_pictures[3], *level_pictures[4];
 static SDL_Texture *travel_pictures[TRAVEL_FRAMES];
 static SDL_Texture *board_picture;
+static SDL_Texture *piece_pictures[3];          /* [P1] light, [P2] dark */
+static SDL_Texture *plate_pictures[3][2];       /* [player][is it their turn] */
+static SDL_Texture *computer_plate[2];
+static SDL_Texture *menu_lit, *rules_lit;
+static SDL_Texture *gold_ring, *gold_dot, *red_ring;
 
 static int quitting = 0;            /* the window was closed */
 static int at_board = 0;            /* the camera is over the board, not the menu */
 static int mouse_x, mouse_y;
+static int computer_level = 0;      /* 0 for two players */
 
 static void stop_with_sdl_error(void)
 {
@@ -63,6 +70,21 @@ static void open_window(void)
     load_series(level_pictures, 4, "level_%d.jpg");
     load_series(travel_pictures, TRAVEL_FRAMES, "travel_%02d.jpg");
     board_picture = load_picture(renderer, "board.jpg");
+
+    piece_pictures[P1] = load_picture(renderer, "piece_light.png");
+    piece_pictures[P2] = load_picture(renderer, "piece_dark.png");
+    plate_pictures[P1][0] = load_picture(renderer, "player1_off.png");
+    plate_pictures[P1][1] = load_picture(renderer, "player1_on.png");
+    plate_pictures[P2][0] = load_picture(renderer, "player2_off.png");
+    plate_pictures[P2][1] = load_picture(renderer, "player2_on.png");
+    computer_plate[0] = load_picture(renderer, "computer_off.png");
+    computer_plate[1] = load_picture(renderer, "computer_on.png");
+    menu_lit = load_picture(renderer, "menu_on.png");
+    rules_lit = load_picture(renderer, "rules_on.png");
+
+    gold_ring = make_glow(renderer, 0.62f, 255, 190, 80);
+    gold_dot = make_glow(renderer, 0, 255, 200, 90);
+    red_ring = make_glow(renderer, 0.62f, 255, 60, 30);
 }
 
 /* ---- mouse and keyboard ---- */
@@ -111,6 +133,21 @@ static int mouse_in(Area a)
 static void draw_full(SDL_Texture *picture)
 {
     SDL_RenderCopy(renderer, picture, NULL, NULL);
+}
+
+static void draw_in(SDL_Texture *picture, Area a)
+{
+    SDL_Rect where = { a.x, a.y, a.w, a.h };
+    SDL_RenderCopy(renderer, picture, NULL, &where);
+}
+
+/* Draws a piece or a mark. strength goes from 0, invisible, to 255. */
+static void draw_at(SDL_Texture *picture, Spot s, float zoom, int strength)
+{
+    float size = s.size * zoom;
+    SDL_FRect where = { s.x - size / 2, s.y - size / 2, size, size };
+    SDL_SetTextureAlphaMod(picture, (Uint8)strength);
+    SDL_RenderCopyF(renderer, picture, NULL, &where);
 }
 
 /* Shows what was drawn, and waits a little so the processor can rest. */
@@ -213,6 +250,7 @@ int ui_menu(int *level)
         switch (choose_plaque(menu_pictures, THREE_PLAQUES, 3)) {
         case 0:
             if (choose_opponent(level)) {
+                computer_level = *level;
                 travel(1);
                 return 1;
             }
@@ -224,20 +262,169 @@ int ui_menu(int *level)
     return 0;
 }
 
-/* ---- the game ---- */
+/* ---- the board ---- */
+
+static int opponent(int player)
+{
+    return player == P1 ? P2 : P1;
+}
+
+/* How many pieces of a player were captured: those that are nowhere else. */
+static int captured(const Game *g, int player)
+{
+    return PIECES - g->in_hand[player] - on_board(g, player);
+}
+
+/* What the glowing marks mean. */
+enum { NO_MARK, CAN_MOVE, CHOSEN, TARGET, CAN_TAKE };
+
+static void draw_mark(int mark, Spot s)
+{
+    int pulse = 195 + (int)(60 * sinf(SDL_GetTicks() / 170.0f));
+
+    switch (mark) {
+    case CAN_MOVE: draw_at(gold_ring, s, RING_ZOOM, 110);  break;
+    case CHOSEN:   draw_at(gold_ring, s, RING_ZOOM, 255);  break;
+    case TARGET:   draw_at(gold_dot, s, DOT_ZOOM, pulse);  break;
+    case CAN_TAKE: draw_at(red_ring, s, RING_ZOOM, pulse); break;
+    }
+}
+
+/* Draws the whole board screen. marks may be NULL. */
+static void draw_board(const Game *g, const int marks[POINTS])
+{
+    draw_full(board_picture);
+
+    draw_in(plate_pictures[P1][g->turn == P1], PLATE_AREA[0]);
+    draw_in(computer_level ? computer_plate[g->turn == P2] : plate_pictures[P2][g->turn == P2],
+            PLATE_AREA[1]);
+    if (mouse_in(MENU_BUTTON))
+        draw_in(menu_lit, MENU_LIT_AREA);
+    if (mouse_in(RULES_BUTTON))
+        draw_in(rules_lit, RULES_LIT_AREA);
+
+    for (int player = P1; player <= P2; player++) {
+        for (int i = 0; i < g->in_hand[player]; i++)
+            draw_at(piece_pictures[player], HAND_SPOTS[player - 1][i], 1, 255);
+        for (int i = 0; i < captured(g, player); i++)
+            draw_at(piece_pictures[player], TAKEN_SPOTS[opponent(player) - 1][i], 1, 255);
+    }
+
+    if (marks)
+        for (int p = 0; p < POINTS; p++)
+            draw_mark(marks[p], BOARD_SPOTS[p]);
+    for (int p = 0; p < POINTS; p++)
+        if (g->cell[p] != EMPTY)
+            draw_at(piece_pictures[(int)g->cell[p]], BOARD_SPOTS[p], 1, 255);
+}
+
+/* The point of the board under the mouse, or -1. */
+static int point_under_mouse(void)
+{
+    for (int p = 0; p < POINTS; p++) {
+        float dx = mouse_x - BOARD_SPOTS[p].x, dy = mouse_y - BOARD_SPOTS[p].y;
+        if (dx * dx + dy * dy < PIECE_REACH * PIECE_REACH)
+            return p;
+    }
+    return -1;
+}
+
+/* ---- playing ---- */
+
+/* Finds a legal move from a point, and also to another one if to is not -1. */
+static const Move *find_move(const Move moves[], int n, int from, int to)
+{
+    for (int i = 0; i < n; i++)
+        if (moves[i].from == from && (to < 0 || moves[i].to == to))
+            return &moves[i];
+    return NULL;
+}
 
 void ui_draw(const Game *g)
 {
-    (void)g;
-    draw_full(board_picture);
+    draw_board(g, NULL);
     show_screen();
 }
 
+/* The mill is closed: waits for a click on a piece that can be taken. Returns
+ * its point, or -1 to leave the game. g already shows the move. */
+static int choose_capture(const Game *g, const Move moves[], int n, int from, int to)
+{
+    int marks[POINTS] = { NO_MARK };
+
+    for (int i = 0; i < n; i++)
+        if (moves[i].from == from && moves[i].to == to)
+            marks[moves[i].capture] = CAN_TAKE;
+
+    while (!quitting) {
+        if (read_input() == CLICK) {
+            int point = point_under_mouse();
+            if (point >= 0 && marks[point] == CAN_TAKE)
+                return point;
+            if (mouse_in(MENU_BUTTON))
+                return -1;
+        }
+        draw_board(g, marks);
+        show_screen();
+    }
+    return -1;
+}
+
+/* The rules live in game_moves(). This only offers the moves it returns. */
 int ui_get_move(const Game *g, Move *move)
 {
-    (void)move;
-    while (!quitting && read_input() != ESCAPE)
-        ui_draw(g);
+    Move moves[MAX_MOVES];
+    int n = game_moves(g, moves);
+    int placing = g->in_hand[g->turn] > 0;
+    int from = -1;                      /* the chosen piece, -1 for none */
+
+    while (!quitting) {
+        int input = read_input();
+        int point = point_under_mouse();
+        const Move *found = NULL;
+
+        if (point >= 0 && (placing || from >= 0))
+            found = find_move(moves, n, from, point);
+
+        if (input == ESCAPE)
+            from = -1;
+        if (input == CLICK) {
+            if (mouse_in(MENU_BUTTON))
+                return 0;
+            if (found) {
+                Game after = *g;
+                *move = *found;
+                if (from >= 0)
+                    after.cell[from] = EMPTY;
+                else
+                    after.in_hand[g->turn]--;
+                after.cell[move->to] = g->turn;
+                if (move->capture >= 0) {
+                    move->capture = choose_capture(&after, moves, n, from, move->to);
+                    if (move->capture < 0)
+                        return 0;
+                }
+                return 1;
+            }
+            /* a click on one of your pieces chooses it, elsewhere forgets it */
+            from = !placing && point >= 0 && find_move(moves, n, point, -1) ? point : -1;
+        }
+
+        int marks[POINTS] = { NO_MARK };
+        if (from >= 0) {
+            for (int i = 0; i < n; i++)
+                if (moves[i].from == from)
+                    marks[moves[i].to] = TARGET;
+            marks[from] = CHOSEN;
+        }
+        if (point >= 0 && !placing && marks[point] == NO_MARK && find_move(moves, n, point, -1))
+            marks[point] = CAN_MOVE;
+
+        draw_board(g, marks);
+        if (found && input != CLICK)    /* a see-through piece where it would go */
+            draw_at(piece_pictures[g->turn], BOARD_SPOTS[point], 1, 130);
+        show_screen();
+    }
     return 0;
 }
 

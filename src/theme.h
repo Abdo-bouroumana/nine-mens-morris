@@ -28,6 +28,15 @@ static const Area FOUR_PLAQUES[4] = {
 static const Area MENU_BUTTON  = {   3, 506, 204, 70 };
 static const Area RULES_BUTTON = { 752, 506, 204, 70 };
 
+/* Small pictures that light up one part of the board screen. */
+static const Area PLATE_AREA[2]   = { { 50, 58, 200, 90 }, { 705, 58, 205, 90 } };
+static const Area MENU_LIT_AREA   = { 0, 500, 214, 86 };
+static const Area RULES_LIT_AREA  = { 744, 500, 216, 86 };
+
+#define PIECE_REACH 28    /* how close to a point a click must be */
+#define RING_ZOOM 1.55f   /* size of the glowing marks compared to a piece */
+#define DOT_ZOOM  0.75f
+
 /* The middle of a piece, and the size to draw it: things at the bottom of the
  * screen are closer, so they look bigger. */
 typedef struct { float x, y, size; } Spot;
