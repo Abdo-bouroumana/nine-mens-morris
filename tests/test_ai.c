@@ -58,6 +58,15 @@ static void test_wins(void)
     CHECK(ai_search(&g, 3, -AI_INFINITY, AI_INFINITY) == AI_WIN + 2);
 }
 
+static void test_draw_is_zero(void)
+{
+    /* One more quiet move ends the game, and X cannot close a mill. */
+    Game g = board(P1, "X.. X.. ..X ... .X. O.. .O. O.O");
+    g.quiet = QUIET_LIMIT - 1;
+    CHECK(ai_search(&g, 1, -AI_INFINITY, AI_INFINITY) == 0);
+    CHECK(ai_search(&g, 3, -AI_INFINITY, AI_INFINITY) == 0);
+}
+
 /* Minimax written the long way, without skipping anything. The score is always
  * for the player me: they take the highest, the opponent takes the lowest. */
 static int plain_minimax(const Game *g, int depth, int me)
@@ -152,6 +161,7 @@ int main(void)
     test_closes_a_mill();
     test_blocks_a_mill();
     test_wins();
+    test_draw_is_zero();
     test_same_as_plain_minimax();
     test_beats_random();
     test_levels_are_legal();
