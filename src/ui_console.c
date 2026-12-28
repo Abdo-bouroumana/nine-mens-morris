@@ -4,6 +4,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #endif
+#include "ai.h"
 #include "ui.h"
 #include "ascii_art.h"
 
@@ -17,9 +18,16 @@
 #define X_COLOR "\033[1;93m"
 #define O_COLOR "\033[1;92m"
 
-static const char *const PLAYER_NAME[3] = {
-    "", X_COLOR "Player 1 (X)" RESET, O_COLOR "Player 2 (O)" RESET
-};
+/* What was chosen in the menu: 0 for two players, or the computer's level. */
+static int computer_level = 0;
+
+static const char *player_name(int player)
+{
+    if (player == P1)
+        return X_COLOR "Player 1 (X)" RESET;
+    return computer_level ? O_COLOR "Computer (O)" RESET
+                          : O_COLOR "Player 2 (O)" RESET;
+}
 
 /* Older Windows consoles only understand colour codes once asked to. */
 static void setup_console(void)
@@ -71,12 +79,13 @@ void ui_draw(const Game *g)
 
     print_board(g);
 
-    printf("\n     %s to play", PLAYER_NAME[g->turn]);
+    printf("\n     %s to play", player_name(g->turn));
     if (g->in_hand[g->turn] > 0)
         printf(", %d left to place", g->in_hand[g->turn]);
     else if (on_board(g, g->turn) == 3)
         printf(", three pieces left: they can fly to any empty point");
     printf("\n");
+    fflush(stdout);
 }
 
 /* Reads one line. Returns 0 when there is nothing left to read. */
@@ -102,30 +111,73 @@ static void wait_for_enter(const char *text)
     read_line(line, sizeof line);
 }
 
-int ui_menu(void)
+/* Shows the title and numbered choices. Returns the number chosen, or 0 if the
+ * player typed q or there is nothing left to read. */
+static int ask_choice(const char *const choices[], int n)
 {
-    char line[16], choice;
+    char line[16], answer;
 
     for (;;) {
         clear_screen();
         printf("\n" CYAN "%s" RESET "\n\n", TITLE_ART);
-        printf("                              1 >  P L A Y\n\n");
-        printf("                              2 >  R U L E S\n\n");
-        printf("                              3 >  Q U I T\n\n");
+        for (int i = 0; i < n; i++)
+            printf("                         %d >  %s\n\n", i + 1, choices[i]);
         printf("     Choose > ");
 
         if (!read_line(line, sizeof line))
             return 0;
-        if (sscanf(line, " %c", &choice) != 1)
+        if (sscanf(line, " %c", &answer) != 1)
             continue;
-        if (choice == '1')
-            return 1;
-        if (choice == '3' || choice == 'q' || choice == 'Q')
+        if (answer == 'q' || answer == 'Q')
             return 0;
-        if (choice == '2') {
+        if (answer >= '1' && answer < '1' + n)
+            return answer - '0';
+    }
+}
+
+/* Two players or the computer? Returns 0 to go back. */
+static int ask_opponent(int *level)
+{
+    static const char *const OPPONENTS[] = {
+        "P L A Y E R   vs   P L A Y E R", "P L A Y E R   vs   C O M P U T E R", "B A C K"
+    };
+    static const char *const LEVELS[] = { "E A S Y", "M E D I U M", "H A R D", "B A C K" };
+
+    for (;;) {
+        switch (ask_choice(OPPONENTS, 3)) {
+        case 1:
+            *level = 0;
+            return 1;
+        case 2:
+            *level = ask_choice(LEVELS, 4);     /* same order as EASY, MEDIUM, HARD */
+            if (*level >= EASY && *level <= HARD)
+                return 1;
+            break;
+        default:
+            return 0;
+        }
+    }
+}
+
+int ui_menu(int *level)
+{
+    static const char *const CHOICES[] = { "P L A Y", "R U L E S", "Q U I T" };
+
+    for (;;) {
+        switch (ask_choice(CHOICES, 3)) {
+        case 1:
+            if (ask_opponent(level)) {
+                computer_level = *level;
+                return 1;
+            }
+            break;
+        case 2:
             clear_screen();
             printf("%s", RULES_ART);
             wait_for_enter("Press Enter to go back");
+            break;
+        default:
+            return 0;
         }
     }
 }
@@ -268,9 +320,9 @@ void ui_game_over(const Game *g)
     }
 
     if (on_board(g, g->turn) < 3)
-        printf("\n     %s wins: only two enemy pieces are left.\n", PLAYER_NAME[result]);
+        printf("\n     %s wins: only two enemy pieces are left.\n", player_name(result));
     else
-        printf("\n     %s wins: the enemy pieces are blocked.\n", PLAYER_NAME[result]);
+        printf("\n     %s wins: the enemy pieces are blocked.\n", player_name(result));
     wait_for_enter("Press Enter");
 
     clear_screen();

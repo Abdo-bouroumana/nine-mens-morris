@@ -1,16 +1,25 @@
+#include <stdlib.h>
+#include <time.h>
+#include "ai.h"
 #include "game.h"
 #include "ui.h"
 
-/* Plays one game, until it ends or a player quits. */
-static void play(void)
+/* Plays one game, until it ends or a player quits. level is 0 for two players,
+ * otherwise player 2 is the computer. */
+static void play(int level)
 {
     Game g;
     Move m;
 
     game_init(&g);
+    if (level && rand() % 2)       /* against the computer, chance decides who starts */
+        g.turn = P2;
+
     while (!game_result(&g)) {
         ui_draw(&g);
-        if (!ui_get_move(&g, &m))
+        if (level && g.turn == P2)
+            m = ai_choose(&g, level);
+        else if (!ui_get_move(&g, &m))
             return;
         g = game_play(g, m);
     }
@@ -19,7 +28,10 @@ static void play(void)
 
 int main(void)
 {
-    while (ui_menu())
-        play();
+    int level;
+
+    srand((unsigned)time(NULL));
+    while (ui_menu(&level))
+        play(level);
     return 0;
 }

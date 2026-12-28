@@ -5,8 +5,10 @@
 
 #include "game.h"
 
-/* Shows the menu. Returns 1 to play a game, 0 to leave the program. */
-int  ui_menu(void);
+/* Shows the menu. Returns 1 to play a game, 0 to leave the program.
+ * level is set to 0 for two players, or to the computer's level: EASY, MEDIUM
+ * or HARD. The computer is always player 2. */
+int  ui_menu(int *level);
 
 /* Shows the board and whose turn it is. */
 void ui_draw(const Game *g);
