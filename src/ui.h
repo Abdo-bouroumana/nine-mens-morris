@@ -5,6 +5,9 @@
 
 #include "game.h"
 
+/* Shows the menu. Returns 1 to play a game, 0 to leave the program. */
+int  ui_menu(void);
+
 /* Shows the board and whose turn it is. */
 void ui_draw(const Game *g);
 

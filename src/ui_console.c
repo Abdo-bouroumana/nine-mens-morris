@@ -95,6 +95,41 @@ static int read_line(char *line, int size)
     return 1;
 }
 
+static void wait_for_enter(const char *text)
+{
+    char line[8];
+    printf("\n     %s > ", text);
+    read_line(line, sizeof line);
+}
+
+int ui_menu(void)
+{
+    char line[16], choice;
+
+    for (;;) {
+        clear_screen();
+        printf("\n" CYAN "%s" RESET "\n\n", TITLE_ART);
+        printf("                              1 >  P L A Y\n\n");
+        printf("                              2 >  R U L E S\n\n");
+        printf("                              3 >  Q U I T\n\n");
+        printf("     Choose > ");
+
+        if (!read_line(line, sizeof line))
+            return 0;
+        if (sscanf(line, " %c", &choice) != 1)
+            continue;
+        if (choice == '1')
+            return 1;
+        if (choice == '3' || choice == 'q' || choice == 'Q')
+            return 0;
+        if (choice == '2') {
+            clear_screen();
+            printf("%s", RULES_ART);
+            wait_for_enter("Press Enter to go back");
+        }
+    }
+}
+
 /* Turns "1 4" or "14" into a point number, or -1 if it is not a point. */
 static int parse_point(const char *line)
 {

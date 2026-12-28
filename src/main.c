@@ -19,6 +19,7 @@ static void play(void)
 
 int main(void)
 {
-    play();
+    while (ui_menu())
+        play();
     return 0;
 }
