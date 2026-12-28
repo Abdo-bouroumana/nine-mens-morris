@@ -269,10 +269,13 @@ static int opponent(int player)
     return player == P1 ? P2 : P1;
 }
 
+/* Pieces of each player that are moving on the screen right now. */
+static int in_flight[3];
+
 /* How many pieces of a player were captured: those that are nowhere else. */
 static int captured(const Game *g, int player)
 {
-    return PIECES - g->in_hand[player] - on_board(g, player);
+    return PIECES - g->in_hand[player] - on_board(g, player) - in_flight[player];
 }
 
 /* What the glowing marks mean. */
@@ -329,7 +332,65 @@ static int point_under_mouse(void)
     return -1;
 }
 
+/* ---- moving pieces ---- */
+
+/* Moves a piece smoothly over the board. g is the position without it. */
+static void glide(const Game *g, int player, Spot from, Spot to)
+{
+    Uint32 start = SDL_GetTicks();
+    float t = 0;
+
+    in_flight[player] = 1;
+    while (t < 1 && !quitting) {
+        t = SDL_min((SDL_GetTicks() - start) / (float)MOVE_MS, 1);
+        float along = t * t * (3 - 2 * t);          /* starts and stops gently */
+        float height = sinf(t * 3.14159f);          /* lifted halfway */
+
+        Spot s = {
+            from.x + (to.x - from.x) * along,
+            from.y + (to.y - from.y) * along - 14 * height,
+            from.size + (to.size - from.size) * along
+        };
+        read_input();
+        draw_board(g, NULL);
+        draw_at(piece_pictures[player], s, 1 + 0.2f * height, 255);
+        show_screen();
+    }
+    in_flight[player] = 0;
+}
+
+/* The player to move puts a piece on a point. Shows it and changes g, except
+ * for whose turn it is. from is -1 when placing. */
+static void carry_piece(Game *g, int from, int to)
+{
+    int player = g->turn;
+    Spot start;
+
+    if (from >= 0) {
+        start = BOARD_SPOTS[from];
+        g->cell[from] = EMPTY;
+    } else {
+        g->in_hand[player]--;
+        start = HAND_SPOTS[player - 1][g->in_hand[player]];
+    }
+    glide(g, player, start, BOARD_SPOTS[to]);
+    g->cell[to] = player;
+}
+
+/* The player to move takes the enemy piece on a point. */
+static void take_piece(Game *g, int point)
+{
+    int enemy = opponent(g->turn);
+    Spot tray = TAKEN_SPOTS[g->turn - 1][captured(g, enemy)];
+
+    g->cell[point] = EMPTY;
+    glide(g, enemy, BOARD_SPOTS[point], tray);
+}
+
 /* ---- playing ---- */
+
+/* The position on the screen, kept for ui_show_move(). */
+static Game shown;
 
 /* Finds a legal move from a point, and also to another one if to is not -1. */
 static const Move *find_move(const Move moves[], int n, int from, int to)
@@ -342,6 +403,7 @@ static const Move *find_move(const Move moves[], int n, int from, int to)
 
 void ui_draw(const Game *g)
 {
+    shown = *g;
     draw_board(g, NULL);
     show_screen();
 }
@@ -394,15 +456,12 @@ int ui_get_move(const Game *g, Move *move)
             if (found) {
                 Game after = *g;
                 *move = *found;
-                if (from >= 0)
-                    after.cell[from] = EMPTY;
-                else
-                    after.in_hand[g->turn]--;
-                after.cell[move->to] = g->turn;
+                carry_piece(&after, from, move->to);
                 if (move->capture >= 0) {
                     move->capture = choose_capture(&after, moves, n, from, move->to);
                     if (move->capture < 0)
                         return 0;
+                    take_piece(&after, move->capture);
                 }
                 return 1;
             }
@@ -428,9 +487,13 @@ int ui_get_move(const Game *g, Move *move)
     return 0;
 }
 
+/* The computer's move, on the position last given to ui_draw(). */
 void ui_show_move(Move move)
 {
-    (void)move;
+    pause_for(THINK_MS);
+    carry_piece(&shown, move.from, move.to);
+    if (move.capture >= 0)
+        take_piece(&shown, move.capture);
 }
 
 void ui_game_over(const Game *g)
