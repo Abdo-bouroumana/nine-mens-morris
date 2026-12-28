@@ -369,10 +369,13 @@ void ui_game_over(const Game *g)
     wait_for_enter("Press Enter");
 
     clear_screen();
-    printf("\n%s\n", THUMB_ART);
-    if (result == P1)
-        printf(X_COLOR "%s" RESET, PLAYER1_WINS_ART);
-    else
-        printf(O_COLOR "%s" RESET, PLAYER2_WINS_ART);
+    if (result == P2 && computer_level) {
+        printf("\n%s\n", ROBOT_ART);
+        printf(O_COLOR "%s" RESET, COMPUTER_WINS_ART);
+    } else {
+        printf("\n%s\n", THUMB_ART);
+        printf("%s%s" RESET, result == P1 ? X_COLOR : O_COLOR,
+               result == P1 ? PLAYER1_WINS_ART : PLAYER2_WINS_ART);
+    }
     wait_for_enter("Press Enter for the menu");
 }
