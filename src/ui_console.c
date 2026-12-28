@@ -261,10 +261,23 @@ void ui_game_over(const Game *g)
     printf("\n");
     print_board(g);
 
-    if (result == DRAW)
+    if (result == DRAW) {
         printf("\n     Draw: %d moves in a row without a capture.\n", QUIET_LIMIT);
-    else if (on_board(g, g->turn) < 3)
+        wait_for_enter("Press Enter for the menu");
+        return;
+    }
+
+    if (on_board(g, g->turn) < 3)
         printf("\n     %s wins: only two enemy pieces are left.\n", PLAYER_NAME[result]);
     else
         printf("\n     %s wins: the enemy pieces are blocked.\n", PLAYER_NAME[result]);
+    wait_for_enter("Press Enter");
+
+    clear_screen();
+    printf("\n%s\n", THUMB_ART);
+    if (result == P1)
+        printf(X_COLOR "%s" RESET, PLAYER1_WINS_ART);
+    else
+        printf(O_COLOR "%s" RESET, PLAYER2_WINS_ART);
+    wait_for_enter("Press Enter for the menu");
 }
