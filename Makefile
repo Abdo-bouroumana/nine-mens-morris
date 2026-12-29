@@ -32,6 +32,13 @@ sdl: morris_sdl.exe
 morris_sdl.exe: $(SDL_SRC) $(wildcard src/*.h)
 	$(CC) $(CFLAGS) $(SDL_SRC) $(SDL_FLAGS) -mwindows -o $@
 
+# A zip that people can download and play: mingw32-make release
+release: NineMensMorris.exe
+	powershell -NoProfile -ExecutionPolicy Bypass -File release.ps1
+
+NineMensMorris.exe: $(SDL_SRC) $(wildcard src/*.h)
+	$(CC) $(CFLAGS) $(SDL_SRC) $(SDL_FLAGS) -mwindows -s -o $@
+
 # The first window, to check that SDL works: mingw32-make window
 window: sdl_window.exe
 	./sdl_window.exe
@@ -39,4 +46,4 @@ window: sdl_window.exe
 sdl_window.exe: tests/sdl_window.c
 	$(CC) $(CFLAGS) tests/sdl_window.c $(SDL_FLAGS) -o $@
 
-.PHONY: sdl window
+.PHONY: sdl release window
