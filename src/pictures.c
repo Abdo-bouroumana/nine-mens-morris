@@ -10,6 +10,8 @@
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_JPEG
 #define STBI_ONLY_PNG
+#define STBI_WINDOWS_UTF8         /* folders can have accents in their name */
+#define STBI_NO_THREAD_LOCALS     /* otherwise the game needs one more DLL */
 #include "stb_image.h"
 #pragma GCC diagnostic pop
 
