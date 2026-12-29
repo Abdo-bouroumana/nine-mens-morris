@@ -36,8 +36,11 @@ morris_sdl.exe: $(SDL_SRC) $(wildcard src/*.h)
 release: NineMensMorris.exe
 	powershell -NoProfile -ExecutionPolicy Bypass -File release.ps1
 
-NineMensMorris.exe: $(SDL_SRC) $(wildcard src/*.h)
-	$(CC) $(CFLAGS) $(SDL_SRC) $(SDL_FLAGS) -mwindows -s -o $@
+icon.o: game.rc game.ico
+	windres --preprocessor="gcc -E -xc -DRC_INVOKED" game.rc -o icon.o
+
+NineMensMorris.exe: $(SDL_SRC) $(wildcard src/*.h) icon.o
+	$(CC) $(CFLAGS) $(SDL_SRC) icon.o $(SDL_FLAGS) -mwindows -s -o $@
 
 # The first window, to check that SDL works: mingw32-make window
 window: sdl_window.exe
